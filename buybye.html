@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BuyBye - Savings Tracker</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        
+        // Lucide icons as SVG components
+        const DollarSign = ({ size = 24, className = "" }) => (
+            <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="12" y1="1" x2="12" y2="23"></line>
+                <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+            </svg>
+        );
+
+        const Clock = ({ size = 24, className = "" }) => (
+            <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+        );
+
+        const TrendingUp = ({ size = 24, className = "" }) => (
+            <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                <polyline points="17 6 23 6 23 12"></polyline>
+            </svg>
+        );
+
+        const TrendingDown = ({ size = 24, className = "" }) => (
+            <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polyline points="23 18 13.5 8.5 8.5 13.5 1 6"></polyline>
+                <polyline points="17 18 23 18 23 12"></polyline>
+            </svg>
+        );
+
+        const Wallet = ({ size = 24, className = "" }) => (
+            <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"></path>
+                <path d="M3 5v14a2 2 0 0 0 2 2h16v-5"></path>
+                <path d="M18 12a2 2 0 0 0 0 4h4v-4Z"></path>
+            </svg>
+        );
+
+        const CheckCircle = ({ size = 24, className = "" }) => (
+            <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+        );
+
+        const XCircle = ({ size = 24, className = "" }) => (
+            <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="15" y1="9" x2="9" y2="15"></line>
+                <line x1="9" y1="9" x2="15" y2="15"></line>
+            </svg>
+        );
+
+        const AlertCircle = ({ size = 24, className = "" }) => (
+            <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+        );
+
+        const Timer = ({ size = 24, className = "" }) => (
+            <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="10" y1="2" x2="14" y2="2"></line>
+                <line x1="12" y1="14" x2="15" y2="11"></line>
+                <circle cx="12" cy="14" r="8"></circle>
+            </svg>
+        );
+
+        function BuyByeClone() {
+            const [step, setStep] = useState('setup');
+            const [profile, setProfile] = useState({
+                hourlyWage: '',
+                monthlySavings: '',
+                savingsGoal: '',
+                currentSavings: '',
+                investmentReturn: '7'
+            });
+            
+            const [purchaseAmount, setPurchaseAmount] = useState('');
+            const [purchaseName, setPurchaseName] = useState('');
+            const [analysis, setAnalysis] = useState(null);
+            const [savedPurchases, setSavedPurchases] = useState([]);
+            const [cooldown, setCooldown] = useState(null);
+
+            useEffect(() => {
+                const saved = JSON.parse(localStorage.getItem('buybye-profile') || 'null');
+                if (saved) {
+                    setProfile(saved);
+                    setStep('check');
+                }
+                const purchases = JSON.parse(localStorage.getItem('buybye-purchases') || '[]');
+                setSavedPurchases(purchases);
+            }, []);
+
+            const saveProfile = () => {
+                localStorage.setItem('buybye-profile', JSON.stringify(profile));
+                setStep('check');
+            };
+
+            const calculateImpact = () => {
+                const amount = parseFloat(purchaseAmount);
+                const hourly = parseFloat(profile.hourlyWage);
+                const savings = parseFloat(profile.monthlySavings);
+                const goal = parseFloat(profile.savingsGoal);
+                const current = parseFloat(profile.currentSavings);
+                const returnRate = parseFloat(profile.investmentReturn) / 100;
+
+                if (!amount || !hourly) return;
+
+                const hoursToEarn = amount / hourly;
+                const days = Math.floor(hoursToEarn / 8);
+                const remainingHours = (hoursToEarn % 8).toFixed(1);
+                
+                const percentOfMonthlySavings = savings ? ((amount / savings) * 100).toFixed(1) : 0;
+                const monthsDelayed = savings ? (amount / savings).toFixed(1) : 0;
+                
+                const percentOfGoal = goal ? ((amount / goal) * 100).toFixed(1) : 0;
+                const percentOfCurrent = current ? ((amount / current) * 100).toFixed(1) : 0;
+
+                const oneYearGrowth = amount * Math.pow(1 + returnRate, 1);
+                const fiveYearGrowth = amount * Math.pow(1 + returnRate, 5);
+                const tenYearGrowth = amount * Math.pow(1 + returnRate, 10);
+
+                const worthIt = hoursToEarn < 8 && percentOfMonthlySavings < 30;
+
+                setAnalysis({
+                    hours: hoursToEarn.toFixed(1),
+                    days,
+                    remainingHours,
+                    percentOfMonthlySavings,
+                    monthsDelayed,
+                    percentOfGoal,
+                    percentOfCurrent,
+                    oneYearGrowth: oneYearGrowth.toFixed(2),
+                    fiveYearGrowth: fiveYearGrowth.toFixed(2),
+                    tenYearGrowth: tenYearGrowth.toFixed(2),
+                    worthIt
+                });
+            };
+
+            const saveDecision = (bought) => {
+                const decision = {
+                    name: purchaseName || 'Unnamed Purchase',
+                    amount: parseFloat(purchaseAmount),
+                    bought,
+                    date: new Date().toISOString(),
+                    hoursWorked: parseFloat(analysis.hours)
+                };
+                const updated = [decision, ...savedPurchases];
+                setSavedPurchases(updated);
+                localStorage.setItem('buybye-purchases', JSON.stringify(updated));
+                
+                setPurchaseAmount('');
+                setPurchaseName('');
+                setAnalysis(null);
+                setCooldown(null);
+            };
+
+            const startCooldown = () => {
+                setCooldown(5);
+                const interval = setInterval(() => {
+                    setCooldown(prev => {
+                        if (prev <= 1) {
+                            clearInterval(interval);
+                            return null;
+                        }
+                        return prev - 1;
+                    });
+                }, 1000);
+            };
+
+            const getTotalSaved = () => {
+                return savedPurchases
+                    .filter(p => !p.bought)
+                    .reduce((sum, p) => sum + p.amount, 0);
+            };
+
+            const getTotalHoursSaved = () => {
+                return savedPurchases
+                    .filter(p => !p.bought)
+                    .reduce((sum, p) => sum + p.hoursWorked, 0);
+            };
+
+            if (step === 'setup') {
+                return (
+                    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-6">
+                        <div className="max-w-2xl mx-auto">
+                            <div className="bg-white rounded-2xl shadow-xl p-8">
+                                <div className="text-center mb-8">
+                                    <h1 className="text-4xl font-bold text-gray-900 mb-2">Welcome to BuyBye</h1>
+                                    <p className="text-gray-600">The fun way to save money!</p>
+                                </div>
+
+                                <div className="space-y-6">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                            Hourly Wage (â¹ or $)
+                                        </label>
+                                        <input
+                                            type="number"
+                                            value={profile.hourlyWage}
+                                            onChange={(e) => setProfile({...profile, hourlyWage: e.target.value})}
+                                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                            placeholder="Enter your hourly wage"
+                                        />
+                                        <p className="text-sm text-gray-500 mt-1">Divide your monthly salary by 160 hours if unsure</p>
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                            Monthly Savings Target
+                                        </label>
+                                        <input
+                                            type="number"
+                                            value={profile.monthlySavings}
+                                            onChange={(e) => setProfile({...profile, monthlySavings: e.target.value})}
+                                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                            placeholder="How much you aim to save monthly"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                            Current Savings Balance
+                                        </label>
+                                        <input
+                                            type="number"
+                                            value={profile.currentSavings}
+                                            onChange={(e) => setProfile({...profile, currentSavings: e.target.value})}
+                                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                            placeholder="Your total savings right now"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                            Savings Goal
+                                        </label>
+                                        <input
+                                            type="number"
+                                            value={profile.savingsGoal}
+                                            onChange={(e) => setProfile({...profile, savingsGoal: e.target.value})}
+                                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                            placeholder="Your target savings amount"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                            Expected Investment Return (% per year)
+                                        </label>
+                                        <input
+                                            type="number"
+                                            value={profile.investmentReturn}
+                                            onChange={(e) => setProfile({...profile, investmentReturn: e.target.value})}
+                                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                            placeholder="7"
+                                        />
+                                        <p className="text-sm text-gray-500 mt-1">Average market return is around 7-10%</p>
+                                    </div>
+
+                                    <button
+                                        onClick={saveProfile}
+                                        disabled={!profile.hourlyWage}
+                                        className="w-full bg-indigo-600 text-white py-4 rounded-lg font-semibold hover:bg-indigo-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition"
+                                    >
+                                        Start Saving Smarter
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-6">
+                    <div className="max-w-4xl mx-auto">
+                        <div className="flex justify-between items-center mb-6">
+                            <h1 className="text-3xl font-bold text-gray-900">BuyBye Tracker</h1>
+                            <button
+                                onClick={() => setStep('setup')}
+                                className="text-sm text-indigo-600 hover:text-indigo-800"
+                            >
+                                Edit Profile
+                            </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                            <div className="bg-white rounded-xl p-6 shadow-lg">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <p className="text-sm text-gray-600">Total Saved</p>
+                                        <p className="text-2xl font-bold text-green-600">â¹{getTotalSaved().toFixed(0)}</p>
+                                    </div>
+                                    <Wallet className="text-green-500" size={32} />
+                                </div>
+                            </div>
+                            
+                            <div className="bg-white rounded-xl p-6 shadow-lg">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <p className="text-sm text-gray-600">Hours Won Back</p>
+                                        <p className="text-2xl font-bold text-blue-600">{getTotalHoursSaved().toFixed(1)}</p>
+                                    </div>
+                                    <Clock className="text-blue-500" size={32} />
+                                </div>
+                            </div>
+
+                            <div className="bg-white rounded-xl p-6 shadow-lg">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <p className="text-sm text-gray-600">Decisions Made</p>
+                                        <p className="text-2xl font-bold text-indigo-600">{savedPurchases.length}</p>
+                                    </div>
+                                    <CheckCircle className="text-indigo-500" size={32} />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-2xl shadow-xl p-8 mb-6">
+                            <h2 className="text-2xl font-bold text-gray-900 mb-6">Is it worth it?</h2>
+                            
+                            <div className="space-y-4 mb-6">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                                        What are you thinking of buying?
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={purchaseName}
+                                        onChange={(e) => setPurchaseName(e.target.value)}
+                                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                        placeholder="e.g., New headphones, Coffee, Shoes"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                                        Price
+                                    </label>
+                                    <div className="relative">
+                                        <DollarSign className="absolute left-3 top-3 text-gray-400" size={20} />
+                                        <input
+                                            type="number"
+                                            value={purchaseAmount}
+                                            onChange={(e) => setPurchaseAmount(e.target.value)}
+                                            className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                            placeholder="Enter the price"
+                                        />
+                                    </div>
+                                </div>
+
+                                <button
+                                    onClick={calculateImpact}
+                                    disabled={!purchaseAmount}
+                                    className="w-full bg-indigo-600 text-white py-3 rounded-lg font-semibold hover:bg-indigo-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition"
+                                >
+                                    Check if Worth It
+                                </button>
+                            </div>
+
+                            {analysis && (
+                                <div className="space-y-6 mt-8 pt-8 border-t">
+                                    <div className={`p-6 rounded-xl ${analysis.worthIt ? 'bg-green-50 border-2 border-green-200' : 'bg-red-50 border-2 border-red-200'}`}>
+                                        <div className="flex items-center justify-between mb-4">
+                                            <h3 className="text-xl font-bold text-gray-900">The Real Cost</h3>
+                                            {analysis.worthIt ? (
+                                                <CheckCircle className="text-green-600" size={32} />
+                                            ) : (
+                                                <AlertCircle className="text-red-600" size={32} />
+                                            )}
+                                        </div>
+                                        
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div className="bg-white p-4 rounded-lg">
+                                                <div className="flex items-center gap-2 mb-2">
+                                                    <Clock className="text-indigo-600" size={20} />
+                                                    <p className="text-sm font-medium text-gray-700">Time to Earn This</p>
+                                                </div>
+                                                <p className="text-3xl font-bold text-gray-900">
+                                                    {analysis.days > 0 ? `${analysis.days}d ${analysis.remainingHours}h` : `${analysis.hours}h`}
+                                                </p>
+                                                <p className="text-sm text-gray-600 mt-1">of your working life</p>
+                                            </div>
+
+                                            <div className="bg-white p-4 rounded-lg">
+                                                <div className="flex items-center gap-2 mb-2">
+                                                    <TrendingDown className="text-orange-600" size={20} />
+                                                    <p className="text-sm font-medium text-gray-700">Impact on Monthly Savings</p>
+                                                </div>
+                                                <p className="text-3xl font-bold text-gray-900">{analysis.percentOfMonthlySavings}%</p>
+                                                <p className="text-sm text-gray-600 mt-1">{analysis.monthsDelayed} months delayed</p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-gradient-to-r from-purple-50 to-pink-50 p-6 rounded-xl border-2 border-purple-200">
+                                        <div className="flex items-center gap-2 mb-4">
+                                            <TrendingUp className="text-purple-600" size={24} />
+                                            <h3 className="text-lg font-bold text-gray-900">If You Invested Instead...</h3>
+                                        </div>
+                                        
+                                        <div className="grid grid-cols-3 gap-4">
+                                            <div className="bg-white p-4 rounded-lg text-center">
+                                                <p className="text-sm text-gray-600 mb-1">1 Year</p>
+                                                <p className="text-2xl font-bold text-purple-600">â¹{analysis.oneYearGrowth}</p>
+                                            </div>
+                                            <div className="bg-white p-4 rounded-lg text-center">
+                                                <p className="text-sm text-gray-600 mb-1">5 Years</p>
+                                                <p className="text-2xl font-bold text-purple-600">â¹{analysis.fiveYearGrowth}</p>
+                                            </div>
+                                            <div className="bg-white p-4 rounded-lg text-center">
+                                                <p className="text-sm text-gray-600 mb-1">10 Years</p>
+                                                <p className="text-2xl font-bold text-purple-600">â¹{analysis.tenYearGrowth}</p>
+                                            </div>
+                                        </div>
+                                        <p className="text-sm text-gray-600 mt-4 text-center">
+                                            At {profile.investmentReturn}% annual return
+                                        </p>
+                                    </div>
+
+                                    {cooldown === null ? (
+                                        <div className="flex gap-4">
+                                            <button
+                                                onClick={() => saveDecision(false)}
+                                                className="flex-1 bg-green-600 text-white py-4 rounded-lg font-semibold hover:bg-green-700 transition flex items-center justify-center gap-2"
+                                            >
+                                                <CheckCircle size={20} />
+                                                I'll Skip It
+                                            </button>
+                                            <button
+                                                onClick={startCooldown}
+                                                className="flex-1 bg-orange-600 text-white py-4 rounded-lg font-semibold hover:bg-orange-700 transition flex items-center justify-center gap-2"
+                                            >
+                                                <Timer size={20} />
+                                                Wait 5 Seconds
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <div className="text-center">
+                                            <div className="inline-flex items-center justify-center w-24 h-24 bg-indigo-600 text-white rounded-full mb-4">
+                                                <span className="text-4xl font-bold">{cooldown}</span>
+                                            </div>
+                                            <p className="text-lg text-gray-700 mb-4">Take a breath... still want it?</p>
+                                            {cooldown === 0 && (
+                                                <div className="flex gap-4 justify-center">
+                                                    <button
+                                                        onClick={() => saveDecision(false)}
+                                                        className="px-8 bg-green-600 text-white py-3 rounded-lg font-semibold hover:bg-green-700 transition"
+                                                    >
+                                                        Nope, Saved!
+                                                    </button>
+                                                    <button
+                                                        onClick={() => saveDecision(true)}
+                                                        className="px-8 bg-gray-600 text-white py-3 rounded-lg font-semibold hover:bg-gray-700 transition"
+                                                    >
+                                                        Yes, Buying
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+
+                        {savedPurchases.length > 0 && (
+                            <div className="bg-white rounded-2xl shadow-xl p-8">
+                                <h2 className="text-2xl font-bold text-gray-900 mb-6">Your Decisions</h2>
+                                <div className="space-y-3">
+                                    {savedPurchases.slice(0, 10).map((purchase, idx) => (
+                                        <div key={idx} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                                            <div className="flex items-center gap-4">
+                                                {purchase.bought ? (
+                                                    <XCircle className="text-red-500" size={24} />
+                                                ) : (
+                                                    <CheckCircle className="text-green-500" size={24} />
+                                                )}
+                                                <div>
+                                                    <p className="font-semibold text-gray-900">{purchase.name}</p>
+                                                    <p className="text-sm text-gray-600">
+                                                        {new Date(purchase.date).toLocaleDateString()} â¢ {purchase.hoursWorked.toFixed(1)} hours
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <p className={`font-bold ${purchase.bought ? 'text-red-600' : 'text-green-600'}`}>
+                                                {purchase.bought ? '-' : '+'}â¹{purchase.amount.toFixed(0)}
+                                            </p>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<BuyByeClone />, document.getElementById('root'));
+    </script>
+</body>
+</html>
